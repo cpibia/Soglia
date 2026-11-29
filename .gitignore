@@ -1,0 +1,5 @@
+/bin/
+/dist/
+/app/.build/
+*.log
+.DS_Store

@@ -1,0 +1,33 @@
+#!/bin/bash
+# Starts the daemon and reopens the app for the logged-in user.
+set -euo pipefail
+
+LABEL=app.soglia.daemon
+APP_DIR="/Library/Application Support/Soglia"
+PLIST="/Library/LaunchDaemons/$LABEL.plist"
+SOCKET=/var/run/soglia.sock
+
+# sogliad runs as root and writes to the SMC, so neither the binary nor its
+# folder may be writable by normal users.
+install -d -o root -g wheel -m 755 "$APP_DIR" /Library/Logs/Soglia /usr/local/bin
+chown root:wheel "$APP_DIR/sogliad" "$APP_DIR/VERSION" "$PLIST"
+chmod 755 "$APP_DIR/sogliad"
+chmod 644 "$APP_DIR/VERSION" "$PLIST"
+ln -sf "$APP_DIR/sogliad" /usr/local/bin/soglia
+
+launchctl bootstrap system "$PLIST"
+launchctl enable "system/$LABEL"
+for _ in {1..50}; do
+	[[ -S $SOCKET ]] && break
+	sleep 0.1
+done
+if [[ ! -S $SOCKET ]]; then
+	echo "sogliad did not start, see /Library/Logs/Soglia/sogliad.log" >&2
+	exit 1
+fi
+
+user="$(stat -f %Su /dev/console)"
+if [[ -n "$user" && "$user" != root ]]; then
+	launchctl asuser "$(id -u "$user")" sudo -u "$user" open -g /Applications/Soglia.app || true
+fi
+exit 0
