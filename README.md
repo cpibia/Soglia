@@ -1,5 +1,7 @@
 # Soglia
 
+[![CI](https://github.com/cpibia/Soglia/actions/workflows/ci.yml/badge.svg)](https://github.com/cpibia/Soglia/actions/workflows/ci.yml)
+
 A native macOS menu bar app that keeps the battery below a charge limit, as a lighter replacement for AlDente.
 
 ## Why
@@ -63,4 +65,18 @@ swift build
 swift test
 ```
 
+`swift test` needs the Swift Testing macros, which ship with Xcode but not with every Command Line Tools release. If the test build fails with "plugin for module 'TestingMacros' not found", run it with Xcode's toolchain:
+
+```
+DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer swift test
+```
+
 The policy that decides when to discharge, pause for heat or end a top up lives in `SogliaKit` and is covered by tests. Logs are in `/Library/Logs/Soglia/sogliad.log`.
+
+## Disclaimer
+
+Soglia runs a root daemon that writes to the SMC and changes how the Mac charges. It relies on undocumented interfaces (SMC keys, the PowerUI framework) that Apple can change in any macOS update. It is provided as is, without warranty: use it at your own risk.
+
+## License
+
+[MIT](LICENSE)
