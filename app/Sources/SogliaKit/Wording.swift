@@ -48,24 +48,37 @@ public enum Wording {
 
     /// "Ultimo ciclo 27 nov · 2 giorni fa". Nil when the day cannot be read.
     public static func lastCycle(day: String, now: Date = Date(), calendar: Calendar = .current) -> String? {
-        let parser = DateFormatter()
-        parser.locale = Locale(identifier: "en_US_POSIX")
-        parser.calendar = calendar
-        parser.timeZone = calendar.timeZone
-        parser.dateFormat = "yyyy-MM-dd"
-        guard let date = parser.date(from: day) else { return nil }
+        guard let date = parse(day: day, calendar: calendar) else { return nil }
         let days = calendar.dateComponents([.day], from: date, to: calendar.startOfDay(for: now)).day ?? 0
-
-        let formatter = DateFormatter()
-        formatter.locale = italian
-        formatter.calendar = calendar
-        formatter.timeZone = calendar.timeZone
-        formatter.setLocalizedDateFormatFromTemplate("d MMM")
         let age = switch days {
         case ...0: "oggi"
         case 1: "ieri"
         default: "\(days) giorni fa"
         }
-        return "Ultimo ciclo \(formatter.string(from: date).replacingOccurrences(of: ".", with: "")) · \(age)"
+        return "Ultimo ciclo \(shortDate(date, calendar: calendar)) · \(age)"
+    }
+
+    /// "Nessun ciclo dal 28 nov": the count has not moved since recording began.
+    public static func noCycleSince(day: String, calendar: Calendar = .current) -> String? {
+        guard let date = parse(day: day, calendar: calendar) else { return nil }
+        return "Nessun ciclo dal \(shortDate(date, calendar: calendar))"
+    }
+
+    private static func parse(day: String, calendar: Calendar) -> Date? {
+        let parser = DateFormatter()
+        parser.locale = Locale(identifier: "en_US_POSIX")
+        parser.calendar = calendar
+        parser.timeZone = calendar.timeZone
+        parser.dateFormat = "yyyy-MM-dd"
+        return parser.date(from: day)
+    }
+
+    private static func shortDate(_ date: Date, calendar: Calendar) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = italian
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.setLocalizedDateFormatFromTemplate("d MMM")
+        return formatter.string(from: date).replacingOccurrences(of: ".", with: "")
     }
 }

@@ -10,7 +10,8 @@ VERSION="${VERSION:-$("$REPO/scripts/version.sh")}"
 swift build -c release --package-path "$REPO/app"
 BIN_PATH="$(swift build -c release --package-path "$REPO/app" --show-bin-path)"
 
-build_number="$(git -C "$REPO" rev-list --count HEAD 2>/dev/null || date +%Y%m%d%H%M)"
+# Installer only replaces an installed app whose bundle version is lower, so it must always grow.
+build_number="$(date +%Y%m%d%H%M)"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS"
 cp "$BIN_PATH/Soglia" "$APP/Contents/MacOS/Soglia"

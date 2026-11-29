@@ -51,4 +51,8 @@ struct LastCycleTests {
         let now = Self.calendar.date(from: DateComponents(year: 2026, month: 11, day: 29, hour: 15))!
         #expect(Wording.lastCycle(day: day, now: now, calendar: Self.calendar) == expected)
     }
+
+    @Test func describesAnUnchangedCount() {
+        #expect(Wording.noCycleSince(day: "2026-11-28", calendar: Self.calendar) == "Nessun ciclo dal 28 nov")
+    }
 }

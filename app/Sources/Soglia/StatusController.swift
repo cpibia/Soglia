@@ -92,7 +92,10 @@ final class StatusController: NSObject, NSMenuDelegate {
             if let health = reading.health {
                 menu.addItem(disabled: "Capacità massima \(Wording.percent(health)) · \(reading.cycleCount) cicli")
             }
-            if let day = model.healthHistory.lastCycleDay, let line = Wording.lastCycle(day: day) {
+            let history = model.healthHistory
+            if let day = history.lastCycleDay, let line = Wording.lastCycle(day: day) {
+                menu.addItem(disabled: line)
+            } else if let first = history.first, let line = Wording.noCycleSince(day: first.day) {
                 menu.addItem(disabled: line)
             }
         }
