@@ -82,7 +82,7 @@ enum Command {
     private static func reset() {
         guard getuid() == 0 else { fail("reset richiede i permessi di root: sudo soglia reset") }
         let restored = SMC.setAdapterCut(false)
-        let cleared = NativeLimit.write(limit: 100)
+        let cleared = NativeLimit.turnOff()
         print(restored ? "Alimentatore ricollegato" : "Alimentatore: scrittura SMC non riuscita")
         print(cleared ? "Limite di macOS tolto" : "Limite di macOS: preferenze non salvate")
         if !(restored && cleared) { exit(1) }

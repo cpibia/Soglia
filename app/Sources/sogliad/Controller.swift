@@ -44,12 +44,16 @@ final class Controller: @unchecked Sendable {
         samples = store.loadHistory(since: Date().addingTimeInterval(-Self.historyRetention))
         health = store.loadHealth()
         events = store.loadEvents()
+        topUpStartedAt = store.loadTopUpStart()
         try? store.replaceHistory(with: samples)
     }
 
     func start() {
         queue.async { [self] in
             record(.started, "Soglia \(version) avviata, limite \(Wording.percent(settings.limit, after: "al"))")
+            if topUpStartedAt != nil {
+                record(.topUpStarted, "Ricarica al 100% ancora attiva dopo il riavvio")
+            }
             tick()
             let timer = DispatchSource.makeTimerSource(queue: queue)
             timer.schedule(deadline: .now() + Self.tickInterval, repeating: Self.tickInterval, leeway: .seconds(2))
@@ -122,10 +126,10 @@ final class Controller: @unchecked Sendable {
     func setTopUp(_ active: Bool) -> ControllerStatus {
         queue.sync {
             if active, topUpStartedAt == nil {
-                topUpStartedAt = Date()
+                setTopUpStart(Date())
                 record(.topUpStarted, "Ricarica al 100% richiesta: il limite \(Wording.percent(settings.limit, after: "del")) torna quando stacchi l'alimentatore o tra 24 ore")
             } else if !active, topUpStartedAt != nil {
-                topUpStartedAt = nil
+                setTopUpStart(nil)
                 record(.topUpFinished, "Ricarica al 100% annullata, limite di nuovo \(Wording.percent(settings.limit, after: "al"))")
             }
             tick()
@@ -173,7 +177,7 @@ final class Controller: @unchecked Sendable {
             adapterCut = actual
         }
         if let start = topUpStartedAt, TopUpPolicy.isFinished(startedAt: start, now: now, reading: reading) {
-            topUpStartedAt = nil
+            setTopUpStart(nil)
             record(.topUpFinished, "Ricarica al 100% conclusa, limite di nuovo \(Wording.percent(settings.limit, after: "al"))")
         }
 
@@ -211,7 +215,7 @@ final class Controller: @unchecked Sendable {
         let stored = native.storedLimit
         let temporarilyOff = target < 100 && (native.tempDisabledUntil.map { $0 > now } ?? false)
 
-        if stored == target && !temporarilyOff {
+        if native.featureState == 1 && stored == target && !temporarilyOff {
             lastWrittenLimit = target
             reannounceIfIgnored(target, now: now)
             return
@@ -241,7 +245,7 @@ final class Controller: @unchecked Sendable {
     /// When the preferences are right but the agent still reports something
     /// else, it may have missed the notification; posting it again is cheap.
     private func reannounceIfIgnored(_ target: Int, now: Date) {
-        guard target < 100, let agentLimit = native.agentLimit,
+        guard let agentLimit = native.agentLimit,
               agentLimit != target || native.agentEnabled == false else { return }
         if let lastAnnounce, now.timeIntervalSince(lastAnnounce) < Self.rewriteInterval { return }
         NativeLimit.announce()
@@ -286,6 +290,15 @@ final class Controller: @unchecked Sendable {
     }
 
     // MARK: - Helpers
+
+    private func setTopUpStart(_ start: Date?) {
+        topUpStartedAt = start
+        do {
+            try store.save(topUpStart: start)
+        } catch {
+            fail("Ricarica al 100% non salvata su disco: un riavvio la annulla")
+        }
+    }
 
     private func makeStatus() -> ControllerStatus {
         ControllerStatus(

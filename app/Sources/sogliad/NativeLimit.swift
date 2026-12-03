@@ -1,4 +1,5 @@
 import Foundation
+import IOKit.ps
 import PowerUIBridge
 import SogliaKit
 import notify
@@ -29,19 +30,35 @@ enum NativeLimit {
     }
 
     /// Stores the limit and clears a pending "charge to full now" from the
-    /// battery menu; 100 turns the macOS limit off.
+    /// battery menu. The feature stays on even at 100: PowerUIAgent hands
+    /// powerd a charge limit when the adapter is plugged in, moves it only
+    /// while the feature is on and drops it only on unplug, so turning the
+    /// feature off leaves charging held at the old limit.
     static func write(limit: Int) -> Bool {
-        let clamped = min(max(limit, 1), 100)
-        set(featureKey, (clamped < 100 ? 1 : 0) as CFNumber)
-        set(limitKey, clamped as CFNumber)
+        store(enabled: true, limit: min(max(limit, 1), 100))
+    }
+
+    /// Turns the macOS limit off. A limit already handed to powerd still
+    /// holds until the adapter is unplugged.
+    static func turnOff() -> Bool {
+        store(enabled: false, limit: 100)
+    }
+
+    /// The agent reloads its settings on the defaults notification but
+    /// applies them to powerd only when it next handles a power source
+    /// update, which may not come while the battery is held at its limit.
+    static func announce() {
+        notify_post(changeNotification)
+        notify_post(kIOPSNotifyPowerSource)
+    }
+
+    private static func store(enabled: Bool, limit: Int) -> Bool {
+        set(featureKey, (enabled ? 1 : 0) as CFNumber)
+        set(limitKey, limit as CFNumber)
         set(temporaryDisableKey, nil)
         let saved = CFPreferencesSynchronize(domain as CFString, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         announce()
         return saved
-    }
-
-    static func announce() {
-        notify_post(changeNotification)
     }
 
     private static func value(_ key: String) -> CFPropertyList? {

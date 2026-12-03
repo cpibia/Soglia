@@ -15,6 +15,7 @@ struct Store: Sendable {
     private var historyURL: URL { directory.appendingPathComponent("history.jsonl") }
     private var healthURL: URL { directory.appendingPathComponent("health.json") }
     private var eventsURL: URL { directory.appendingPathComponent("events.json") }
+    private var topUpURL: URL { directory.appendingPathComponent("topup.json") }
 
     /// Written by the installer next to the daemon.
     var version: String {
@@ -48,6 +49,21 @@ struct Store: Sendable {
 
     func save(events: [ControllerEvent]) throws {
         try write(events, to: eventsURL)
+    }
+
+    /// When the running top up to 100% started, so it survives a restart.
+    func loadTopUpStart() -> Date? {
+        load(TopUp.self, from: topUpURL)?.startedAt
+    }
+
+    func save(topUpStart start: Date?) throws {
+        guard let start else {
+            if FileManager.default.fileExists(atPath: topUpURL.path) {
+                try FileManager.default.removeItem(at: topUpURL)
+            }
+            return
+        }
+        try write(TopUp(startedAt: start), to: topUpURL)
     }
 
     func loadHistory(since start: Date) -> [HistorySample] {
@@ -89,6 +105,10 @@ struct Store: Sendable {
     private func write<Value: Encodable>(_ value: Value, to url: URL) throws {
         try SogliaProtocol.encoder.encode(value).write(to: url, options: .atomic)
     }
+}
+
+private struct TopUp: Codable {
+    var startedAt: Date
 }
 
 private extension String {
